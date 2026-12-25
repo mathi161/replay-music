@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Required by YouTube embeds to send the page origin and avoid Error 153 -->
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+  <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>Replay Music · Sign in with Google</title>
+
+  <!-- Official Google Identity Services (OAuth 2.0) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            ytred: '#ff0033',
+            surface: {
+              dark: '#07070b',
+              card: '#12121a',
+              elevated: '#1b1b26'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.25) transparent; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+    input[type="range"].music-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].music-slider::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.28);
+    }
+    input[type="range"].music-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -4px;
+      border-radius: 999px;
+      background: #ff0033;
+      box-shadow: 0 0 0 3px rgba(255, 0, 51, 0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].music-slider:hover::-webkit-slider-thumb {
+      transform: scale(1.25);
+    }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 22%; }
+      50% { height: 100%; }
+    }
+    .eq-bar { animation: eqBounce 0.8s ease-in-out infinite; }
+    .eq-bar:nth-child(2) { animation-delay: 0.2s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.4s; }
+    .eq-paused .eq-bar { animation: none; height: 28%; }
+  </style>
+</head>
+<body class="bg-surface-dark text-slate-100 min-h-screen flex flex-col selection:bg-rose-500/30">
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: GOOGLE OAUTH 2.0 SIGN-IN SCREEN                               -->
+  <!-- ===================================================================== -->
+  <section id="authScreen" class="flex-1 flex items-center justify-center p-4 sm:p-6 bg-[radial-gradient(ellipse_at_top,_rgba(255,0,51,0.16),_transparent_55%)]">
+    <div class="w-full max-w-md rounded-3xl bg-surface-card border border-white/10 shadow-2xl p-6 sm:p-8 space-y-6">
+      <!-- App Brand -->
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-red-600/30">
+          <svg class="w-7 h-7 fill-white ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">Replay Music</h1>
+        <p class="text-sm text-slate-400">Sign in with your Google account to access your YouTube Music library, liked songs, and playlists.</p>
+      </div>
+
+      <!-- Inline Auth Error / Info Box -->
+      <div id="authNotice" class="hidden rounded-2xl px-4 py-3 text-xs leading-relaxed bg-rose-500/15 border border-rose-500/30 text-rose-200"></div>
+
+      <!-- OAuth Client ID Input (Saved in localStorage) -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <label for="clientIdInput" class="text-xs font-semibold text-slate-300">Google OAuth 2.0 Client ID</label>
+          <span class="text-[11px] text-slate-500">Saved locally</span>
+        </div>
+        <input id="clientIdInput" type="text" placeholder="1234567890-abc...apps.googleusercontent.com"
+          class="w-full h-11 px-4 rounded-xl bg-surface-elevated border border-white/10 focus:border-rose-500 outline-none text-xs font-mono text-slate-100 placeholder:text-slate-500 transition">
+      </div>
+
+      <!-- Official Google OAuth 2.0 Sign-In Button -->
+      <div class="space-y-3">
+        <button id="googleSignInBtn" type="button"
+          class="w-full h-12 rounded-full bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 font-bold text-sm flex items-center justify-center gap-3 shadow-lg transition">
+          <!-- Google "G" Vector -->
+          <svg class="w-5 h-5" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          <span>Sign in with Google for YouTube Music</span>
+        </button>
+
+        <div class="relative flex items-center py-1">
+          <div class="flex-grow border-t border-white/10"></div>
+          <span class="px-3 text-[11px] uppercase tracking-wider text-slate-500">or</span>
+          <div class="flex-grow border-t border-white/10"></div>
+        </div>
+
+        <button id="demoModeBtn" type="button"
+          class="w-full h-11 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold text-xs flex items-center justify-center gap-2 transition">
+          <span>🎵</span><span>Continue with Public Likes Feed (No Login)</span>
+        </button>
+      </div>
+
+      <!-- Collapsible 3-Step Google Cloud Setup Guide -->
+      <details class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-slate-400">
+        <summary class="cursor-pointer font-semibold text-slate-200 select-none">How to connect your Google account (2-min setup)</summary>
+        <ol class="list-decimal list-inside space-y-2 mt-3 leading-relaxed">
+          <li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer" class="text-rose-400 underline">Google Cloud Console</a> and enable <strong>YouTube Data API v3</strong>.</li>
+          <li>Go to <strong>Credentials → Create Credentials → OAuth client ID → Web application</strong>.</li>
+          <li>
+            Add your site origin under <strong>Authorized JavaScript origins</strong>:
+            <div class="mt-1.5 flex items-center gap-2">
+              <code id="originDisplay" class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 text-slate-200 font-mono text-[11px] truncate"></code>
+              <button id="copyOriginBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]">Copy</button>
+            </div>
+          </li>
+          <li>Paste the generated <strong>Client ID</strong> above and click <strong>Sign in with Google</strong>.</li>
+        </ol>
+      </details>
+
+      <p class="text-[11px] text-center text-slate-500">
+        Uses official Google OAuth 2.0 (<code class="text-slate-400">youtube.readonly</code>). Your password is never entered on this page.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: YOUTUBE MUSIC PLAYER WORKSPACE (SHOWN AFTER SIGN-IN)          -->
+  <!-- ===================================================================== -->
+  <div id="appWorkspace" class="hidden flex-1 flex flex-col h-screen overflow-hidden select-none">
+    <div class="flex flex-1 min-h-0 overflow-hidden">
+
+      <!-- Left Navigation Sidebar (Desktop) -->
+      <aside class="hidden md:flex w-64 flex-col border-r border-white/10 bg-[#0c0c12] p-4 shrink-0">
+        <div class="flex items-center gap-2.5 px-2 pb-5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white flex items-center justify-center shadow-lg shadow-red-600/25">
+            <svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </div>
+          <div>
+            <div class="font-extrabold tracking-tight text-base leading-none">Replay</div>
+            <div class="text-[10px] font-bold uppercase tracking-widest text-rose-500 mt-0.5">YouTube Music</div>
+          </div>
+        </div>
+
+        <nav class="space-y-1">
+          <button data-nav="likes" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>❤️</span><span>Liked Music</span>
+            <span id="likesCount" class="ml-auto text-xs opacity-60">…</span>
+          </button>
+          <button data-nav="artists" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition">
+            <span>🎤</span><span>Artists</span>
+          </button>
+          <a href="https://music.youtube.com" target="_blank" rel="noreferrer"
+            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:text-white hover:bg-white/5 transition">
+            <span>↗</span><span>Open YT Music</span>
+          </a>
+        </nav>
+
+        <!-- User's Real YouTube / YouTube Music Playlists -->
+        <div class="mt-6 pt-5 border-t border-white/10 flex-1 flex flex-col min-h-0">
+          <div class="px-2 mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Your Playlists</div>
+          <div id="playlistSidebar" class="space-y-1 overflow-y-auto flex-1 pr-1"></div>
+        </div>
+
+        <!-- Signed-in Account Card -->
+        <div class="pt-3 mt-2 border-t border-white/10 flex items-center gap-2.5">
+          <img id="userAvatar" src="https://placehold.co/64x64/1b1b26/ffffff?text=U" alt="" class="w-9 h-9 rounded-full object-cover bg-surface-elevated shrink-0">
+          <div class="min-w-0 flex-1">
+            <div id="userName" class="text-xs font-bold truncate">Account</div>
+            <div id="userModeLabel" class="text-[11px] text-slate-400 truncate">Google OAuth</div>
+          </div>
+          <button id="signOutBtn" type="button" title="Sign out" class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 hover:text-rose-300 text-[11px] font-bold transition">
+            Sign out
+          </button>
+        </div>
+      </aside>
+
+      <!-- Center Feed Column -->
+      <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <!-- Top Search & Controls -->
+        <header class="h-16 px-4 md:px-6 border-b border-white/10 bg-[#0c0c12]/85 backdrop-blur-md flex items-center gap-3 shrink-0">
+          <div class="relative flex-1 max-w-xl">
+            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">🔍</span>
+            <input id="searchInput" type="search" placeholder="Filter songs or press Enter to search YouTube…"
+              class="w-full h-10 pl-10 pr-4 rounded-full bg-white/10 border border-transparent focus:border-rose-500/60 focus:bg-surface-elevated outline-none text-sm transition select-text">
+          </div>
+
+          <button id="shufflePlayBtn" type="button" class="hidden sm:inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">
+            <span>🔀</span><span>Shuffle</span>
+          </button>
+
+          <button id="syncBtn" type="button" title="Refresh library" class="h-10 w-10 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-sm transition">
+            ↻
+          </button>
+
+          <button id="mobileSignOutBtn" type="button" class="md:hidden h-10 px-3 rounded-full bg-white/10 text-xs font-bold">
+            Sign out
+          </button>
+
+          <button id="mobileQueueBtn" type="button" class="lg:hidden h-10 px-3 rounded-full bg-white/10 text-xs font-bold">
+            ☰ Queue
+          </button>
+        </header>
+
+        <!-- Mobile Quick Nav -->
+        <div class="flex md:hidden items-center gap-2 px-4 py-2 overflow-x-auto border-b border-white/10 bg-[#0c0c12] shrink-0">
+          <button data-nav="likes" class="nav-btn-mobile px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap">Liked Music</button>
+          <button data-nav="artists" class="nav-btn-mobile px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap">Artists</button>
+        </div>
+
+        <!-- Scrollable Content -->
+        <main id="contentScroll" class="flex-1 overflow-y-auto p-4 md:p-6">
+          <div id="apiBanner" class="hidden mb-4 rounded-2xl px-4 py-3 text-xs bg-amber-500/15 border border-amber-500/30 text-amber-200 flex items-center justify-between gap-3">
+            <span id="apiBannerText"></span>
+            <button id="apiBannerDismiss" type="button" class="font-bold underline">Dismiss</button>
+          </div>
+          <div id="viewRoot" class="space-y-6 pb-8"></div>
+        </main>
+      </div>
+
+      <!-- Right Stage & Up Next Panel -->
+      <aside id="rightPanel" class="hidden lg:flex w-96 flex-col border-l border-white/10 bg-[#0e0e15] shrink-0 overflow-hidden z-20 fixed lg:static inset-0 lg:inset-auto">
+        <div class="h-14 px-4 border-b border-white/10 flex items-center justify-between shrink-0">
+          <div class="inline-flex p-1 rounded-full bg-white/10">
+            <button id="modeSongBtn" type="button" class="px-3.5 py-1 rounded-full text-xs font-bold transition">Song</button>
+            <button id="modeVideoBtn" type="button" class="px-3.5 py-1 rounded-full text-xs font-bold transition">Video</button>
+          </div>
+          <button id="closeRightBtn" type="button" class="lg:hidden h-8 w-8 rounded-full bg-white/10 flex items-center justify-center text-sm">✕</button>
+        </div>
+
+        <div class="p-4 border-b border-white/10 shrink-0">
+          <div class="relative w-full aspect-video rounded-2xl overflow-hidden bg-black shadow-xl">
+            <div id="ytPlayerHost" class="w-full h-full"></div>
+            <div id="songArtOverlay" class="absolute inset-0 bg-gradient-to-br from-slate-900 via-[#1a1524] to-black flex flex-col items-center justify-center p-4 transition-opacity duration-300">
+              <img id="stageArt" src="https://placehold.co/320x180/1b1b26/ffffff?text=Replay+Music" alt=""
+                class="w-36 h-36 rounded-2xl object-cover shadow-2xl ring-1 ring-white/15 transition-transform duration-500">
+              <div id="embedFallback" class="hidden mt-3 text-center">
+                <p class="text-[11px] text-amber-300 mb-1.5">Host on HTTPS (GitHub Pages) for inline playback</p>
+                <a id="embedFallbackLink" href="#" target="_blank" rel="noreferrer" class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold">▶ Play on YT Music ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-3 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h2 id="stageTitle" class="font-bold text-sm truncate">Select a track</h2>
+              <p id="stageArtist" class="text-xs text-slate-400 truncate mt-0.5">YouTube Music</p>
+            </div>
+            <a id="stageYtMusicLink" href="https://music.youtube.com" target="_blank" rel="noreferrer"
+              class="shrink-0 px-2.5 py-1 rounded-full border border-white/15 hover:border-rose-500 hover:text-rose-400 text-[11px] font-bold transition">
+              YT Music ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="px-4 py-2.5 border-b border-white/10 text-xs font-bold tracking-wider uppercase text-slate-400 shrink-0">
+          Up Next Queue
+        </div>
+        <div id="queueList" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+      </aside>
+    </div>
+
+    <!-- Persistent Bottom Player Bar -->
+    <footer class="h-20 md:h-[84px] border-t border-white/10 bg-[#111119]/95 backdrop-blur-lg px-3 md:px-5 flex flex-col justify-center shrink-0 z-30 relative">
+      <div class="absolute -top-1.5 left-0 right-0 flex items-center">
+        <input id="seekSlider" type="range" min="0" max="100" value="0" step="0.5" aria-label="Seek track" class="music-slider w-full h-3">
+      </div>
+
+      <div class="flex items-center justify-between gap-3 pt-1">
+        <div class="flex items-center gap-3 min-w-0 flex-1 md:flex-none md:w-72">
+          <img id="barThumb" src="https://placehold.co/96x96/1b1b26/ffffff?text=♪" alt=""
+            class="w-12 h-12 rounded-xl object-cover bg-surface-elevated shrink-0 cursor-pointer">
+          <div class="min-w-0 flex-1">
+            <div id="barTitle" class="text-sm font-bold truncate">Not playing</div>
+            <div id="barArtist" class="text-xs text-slate-400 truncate">Pick any track</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 md:gap-3">
+          <button id="shuffleBtn" type="button" title="Shuffle" class="hidden sm:flex w-9 h-9 rounded-full hover:bg-white/10 items-center justify-center text-sm text-slate-400 transition">🔀</button>
+          <button id="prevBtn" type="button" title="Previous" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-base transition">⏮</button>
+          <button id="playPauseBtn" type="button" title="Play / Pause (Space)" class="w-11 h-11 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-600/30 transition active:scale-95">
+            <svg id="playIcon" class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pauseIcon" class="w-5 h-5 fill-current hidden" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+          </button>
+          <button id="nextBtn" type="button" title="Next" class="w-9 h-9 rounded-full hover:bg-white/10 flex items-center justify-center text-base transition">⏭</button>
+          <button id="repeatBtn" type="button" title="Repeat" class="hidden sm:flex w-9 h-9 rounded-full hover:bg-white/10 items-center justify-center text-sm text-slate-400 transition">🔁</button>
+        </div>
+
+        <div class="hidden md:flex items-center justify-end gap-3 w-72">
+          <span id="timeDisplay" class="text-xs font-mono text-slate-400 tabular-nums">0:00 / 0:00</span>
+          <button id="muteBtn" type="button" title="Mute" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center text-sm">🔊</button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="85" aria-label="Volume" class="music-slider w-24">
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 px-4 py-2.5 rounded-full bg-white text-slate-900 text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script>
+    // =========================================================================
+    // Configuration
+    // =========================================================================
+    // Optional: Paste your Google OAuth 2.0 Web Client ID here to pre-fill for all visitors
+    const DEFAULT_CLIENT_ID = '';
+    const FALLBACK_PUBLIC_FEED = 'https://script.google.com/macros/s/AKfycbwA6Bg-LTOuQpCDZt2sOmr5z5hO8JyEooruHMlzL3lJwytaD2iChDdkv62bj311VaZ9wA/exec?format=json';
+    const CLIENT_ID_STORAGE_KEY = 'replayMusic:oauthClientId';
+    const YT_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+
+    const $ = id => document.getElementById(id);
+    const hasValidOrigin = /^https?:$/.test(location.protocol) && location.origin && location.origin !== 'null';
+
+    // =========================================================================
+    // State
+    // =========================================================================
+    let authMode = null;          // 'google' | 'demo'
+    let accessToken = null;
+    let tokenClient = null;
+    let likedTracks = [];         // [{ id, title, channel, thumb, search }]
+    let userPlaylists = [];       // [{ id, title, count, thumb }]
+    let playlistTracksCache = new Map();
+    let activeNav = 'likes';      // 'likes' | 'artists' | 'artist:<name>' | 'playlist:<id>' | 'search'
+    let searchResults = [];
+
+    let queue = [];
+    let queueIndex = -1;
+    let currentTrack = null;
+    let isPlaying = false;
+    let isShuffle = false;
+    let repeatMode = 'off';       // 'off' | 'all' | 'one'
+    let playerMode = 'song';      // 'song' | 'video'
+    let volume = 85;
+    let isMuted = false;
+
+    let ytPlayer = null;
+    let ytReady = false;
+    let pendingVideoId = null;
+    let progressTimer = null;
+    let isSeeking = false;
+    let toastTimer = null;
+
+    // =========================================================================
+    // Helpers
+    // =========================================================================
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    }
+
+    function showAuthNotice(msg) {
+      const el = $('authNotice');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function showApiBanner(msg) {
+      $('apiBannerText').textContent = msg;
+      $('apiBanner').classList.remove('hidden');
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function fallbackThumb(id) {
+      return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }
+
+    // =========================================================================
+    // Google OAuth 2.0 Sign-In Flow (Google Identity Services)
+    // =========================================================================
+    function startGoogleSignIn() {
+      $('authNotice').classList.add('hidden');
+      const clientId = $('clientIdInput').value.trim();
+
+      if (!clientId) {
+        showAuthNotice('Please enter your Google OAuth 2.0 Client ID first (see the 2-minute setup guide below), or try Demo Mode.');
+        $('clientIdInput').focus();
+        return;
+      }
+
+      if (!hasValidOrigin) {
+        showAuthNotice('Google OAuth requires running on an HTTP/HTTPS origin (like https://mathi161.github.io or http://localhost). Deploy to GitHub Pages or use Demo Mode here.');
+        return;
+      }
+
+      if (!window.google?.accounts?.oauth2) {
+        showAuthNotice('Google Identity Services script is still loading or blocked. Please wait a second and try again.');
+        return;
+      }
+
+      try {
+        localStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId);
+      } catch {}
+
+      try {
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: YT_SCOPE,
+          callback: async (tokenResponse) => {
+            if (tokenResponse.error) {
+              showAuthNotice(`Google sign-in failed: ${tokenResponse.error_description || tokenResponse.error}`);
+              return;
+            }
+            accessToken = tokenResponse.access_token;
+            authMode = 'google';
+            enterWorkspace();
+            await loadGoogleYouTubeData();
+          }
+        });
+        // Opens Google's official OAuth consent popup
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+      } catch (err) {
+        showAuthNotice(`Could not start Google Sign-In: ${err.message || err}`);
+      }
+    }
+
+    function signOut() {
+      if (accessToken && window.google?.accounts?.oauth2) {
+        try { google.accounts.oauth2.revoke(accessToken, () => {}); } catch {}
+      }
+      accessToken = null;
+      authMode = null;
+      likedTracks = [];
+      userPlaylists = [];
+      playlistTracksCache.clear();
+      queue = [];
+      queueIndex = -1;
+      currentTrack = null;
+      if (ytReady && ytPlayer) {
+        try { ytPlayer.stopVideo(); } catch {}
+      }
+      stopProgressLoop();
+      $('appWorkspace').classList.add('hidden');
+      $('authScreen').classList.remove('hidden');
+      document.title = 'Replay Music · Sign in with Google';
+      showToast('Signed out');
+    }
+
+    function enterWorkspace() {
+      $('authScreen').classList.add('hidden');
+      $('appWorkspace').classList.remove('hidden');
+      initYouTubePlayerAPI();
+      updatePlayerModeUI();
+      updateTransportUI();
+      updateNavUI();
+    }
+
+    // =========================================================================
+    // YouTube Data API v3 Fetchers (Authenticated with Google OAuth Token)
+    // =========================================================================
+    async function ytApi(endpoint, params = {}) {
+      const url = new URL(`https://www.googleapis.com/youtube/v3/${endpoint}`);
+      for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        const msg = json?.error?.message || `YouTube API error (${res.status})`;
+        throw new Error(msg);
+      }
+      return json;
+    }
+
+    async function loadGoogleYouTubeData() {
+      $('syncBtn').classList.add('animate-spin');
+      $('viewRoot').innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${Array(6).fill('<div class="h-16 rounded-2xl bg-white/5 animate-pulse"></div>').join('')}</div>`;
+
+      try {
+        // 1. Fetch signed-in user's YouTube channel profile
+        const chData = await ytApi('channels', { part: 'snippet', mine: 'true' });
+        const channel = chData.items?.[0]?.snippet;
+        if (channel) {
+          $('userName').textContent = channel.title || 'YouTube User';
+          $('userModeLabel').textContent = 'Signed in with Google';
+          if (channel.thumbnails?.default?.url) $('userAvatar').src = channel.thumbnails.default.url;
+        } else {
+          $('userName').textContent = 'Google Account';
+          $('userModeLabel').textContent = 'Connected';
+        }
+
+        // 2. Fetch Liked Videos / Music (up to 50 recent likes)
+        const likesData = await ytApi('videos', { part: 'snippet', myRating: 'like', maxResults: '50' });
+        likedTracks = (likesData.items || []).map(item => ({
+          id: item.id,
+          title: item.snippet.title,
+          channel: item.snippet.channelTitle,
+          thumb: item.snippet.thumbnails?.medium?.url || fallbackThumb(item.id),
+          search: `${item.snippet.title} ${item.snippet.channelTitle}`.toLowerCase()
+        }));
+
+        // 3. Fetch User's YouTube / YouTube Music Playlists
+        const plData = await ytApi('playlists', { part: 'snippet,contentDetails', mine: 'true', maxResults: '50' });
+        userPlaylists = (plData.items || []).map(pl => ({
+          id: pl.id,
+          title: pl.snippet.title,
+          count: pl.contentDetails?.itemCount ?? 0,
+          thumb: pl.snippet.thumbnails?.medium?.url || ''
+        }));
+
+        $('likesCount').textContent = String(likedTracks.length);
+        renderPlaylistSidebar();
+        renderActiveView();
+        showToast(`Loaded ${likedTracks.length} liked tracks & ${userPlaylists.length} playlists`);
+      } catch (err) {
+        showApiBanner(`YouTube API error: ${err.message}`);
+        $('viewRoot').innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">Could not fetch YouTube Music library. Make sure YouTube Data API v3 is enabled in Google Cloud Console.</p>';
+      } finally {
+        $('syncBtn').classList.remove('animate-spin');
+      }
+    }
+
+    async function loadPlaylistTracks(playlistId) {
+      if (playlistTracksCache.has(playlistId)) return playlistTracksCache.get(playlistId);
+      const data = await ytApi('playlistItems', { part: 'snippet', playlistId, maxResults: '50' });
+      const tracks = (data.items || [])
+        .map(item => {
+          const vid = item.snippet?.resourceId?.videoId;
+          if (!vid) return null;
+          return {
+            id: vid,
+            title: item.snippet.title,
+            channel: item.snippet.videoOwnerChannelTitle || item.snippet.channelTitle || 'YouTube',
+            thumb: item.snippet.thumbnails?.medium?.url || fallbackThumb(vid),
+            search: `${item.snippet.title} ${item.snippet.videoOwnerChannelTitle || ''}`.toLowerCase()
+          };
+        })
+        .filter(Boolean);
+      playlistTracksCache.set(playlistId, tracks);
+      return tracks;
+    }
+
+    async function searchYouTubeLive(query) {
+      if (authMode !== 'google' || !accessToken) {
+        renderActiveView();
+        return;
+      }
+      try {
+        $('viewRoot').innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">Searching YouTube Music…</p>';
+        const data = await ytApi('search', {
+          part: 'snippet',
+          q: query,
+          type: 'video',
+          videoCategoryId: '10', // Music category
+          maxResults: '25'
+        });
+        searchResults = (data.items || []).map(item => ({
+          id: item.id.videoId,
+          title: item.snippet.title,
+          channel: item.snippet.channelTitle,
+          thumb: item.snippet.thumbnails?.medium?.url || fallbackThumb(item.id.videoId),
+          search: `${item.snippet.title} ${item.snippet.channelTitle}`.toLowerCase()
+        }));
+        activeNav = 'search';
+        updateNavUI();
+        renderActiveView();
+      } catch (err) {
+        showApiBanner(`Search failed: ${err.message}`);
+      }
+    }
+
+    // =========================================================================
+    // Demo Mode (Public Liked Videos Feed — No Google OAuth Required)
+    // =========================================================================
+    async function startDemoMode() {
+      authMode = 'demo';
+      $('userName').textContent = 'Public Likes';
+      $('userModeLabel').textContent = 'Demo Mode';
+      $('userAvatar').src = 'https://placehold.co/64x64/e11d48/ffffff?text=♪';
+      enterWorkspace();
+
+      $('syncBtn').classList.add('animate-spin');
+      $('viewRoot').innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${Array(6).fill('<div class="h-16 rounded-2xl bg-white/5 animate-pulse"></div>').join('')}</div>`;
+      try {
+        const res = await fetch(FALLBACK_PUBLIC_FEED, { credentials: 'omit' });
+        if (!res.ok) throw new Error('Feed unavailable');
+        const rows = await res.json();
+        likedTracks = (Array.isArray(rows) ? rows : [])
+          .filter(r => Array.isArray(r) && r.length === 3)
+          .map(([id, title, channel]) => ({
+            id,
+            title,
+            channel,
+            thumb: fallbackThumb(id),
+            search: `${title} ${channel}`.toLowerCase()
+          }));
+        userPlaylists = [];
+        $('likesCount').textContent = String(likedTracks.length);
+        renderPlaylistSidebar();
+        renderActiveView();
+      } catch {
+        showApiBanner('Could not load the public likes feed. Try refreshing.');
+      } finally {
+        $('syncBtn').classList.remove('animate-spin');
+      }
+    }
+
+    // =========================================================================
+    // YouTube IFrame Player API
+    // =========================================================================
+    let ytApiInjected = false;
+    function initYouTubePlayerAPI() {
+      if (!hasValidOrigin || ytApiInjected) return;
+      ytApiInjected = true;
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(s);
+    }
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytPlayer = new YT.Player('ytPlayerHost', {
+        height: '100%',
+        width: '100%',
+        playerVars: {
+          autoplay: 1,
+          controls: 1,
+          rel: 1,
+          playsinline: 1,
+          origin: location.origin
+        },
+        events: {
+          onReady: (e) => {
+            ytReady = true;
+            e.target.setVolume(volume);
+            const iframe = e.target.getIframe();
+            if (iframe) iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+            if (pendingVideoId) {
+              e.target.loadVideoById(pendingVideoId);
+              pendingVideoId = null;
+            }
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING) {
+              isPlaying = true;
+              updatePlayIcons();
+              startProgressLoop();
+            } else if (e.data === YT.PlayerState.PAUSED) {
+              isPlaying = false;
+              updatePlayIcons();
+              stopProgressLoop();
+            } else if (e.data === YT.PlayerState.ENDED) {
+              isPlaying = false;
+              stopProgressLoop();
+              playNext(false);
+            }
+          },
+          onError: () => {
+            showToast('Track cannot be embedded — click YT Music ↗ to play');
+            isPlaying = false;
+            updatePlayIcons();
+          }
+        }
+      });
+    };
+
+    function startProgressLoop() {
+      stopProgressLoop();
+      progressTimer = setInterval(() => {
+        if (!ytReady || !ytPlayer || isSeeking) return;
+        try {
+          const cur = ytPlayer.getCurrentTime() || 0;
+          const dur = ytPlayer.getDuration() || 0;
+          if (dur > 0) {
+            $('seekSlider').value = String((cur / dur) * 100);
+            $('timeDisplay').textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+          }
+        } catch {}
+      }, 500);
+    }
+
+    function stopProgressLoop() {
+      clearInterval(progressTimer);
+      progressTimer = null;
+    }
+
+    // =========================================================================
+    // Playback Controls
+    // =========================================================================
+    function playList(list, index) {
+      if (!list.length || index < 0 || index >= list.length) return;
+      queue = [...list];
+      queueIndex = index;
+      loadTrack(queue[queueIndex]);
+    }
+
+    function loadTrack(track) {
+      currentTrack = track;
+      $('barTitle').textContent = track.title;
+      $('barArtist').textContent = track.channel;
+      $('stageTitle').textContent = track.title;
+      $('stageArtist').textContent = track.channel;
+      $('barThumb').src = track.thumb;
+      $('stageArt').src = track.thumb;
+      const ytMusicUrl = `https://music.youtube.com/watch?v=${track.id}`;
+      $('stageYtMusicLink').href = ytMusicUrl;
+      $('embedFallbackLink').href = ytMusicUrl;
+      document.title = `▶ ${track.title} · Replay Music`;
+
+      if (!hasValidOrigin) {
+        $('embedFallback').classList.remove('hidden');
+        isPlaying = false;
+      } else {
+        $('embedFallback').classList.add('hidden');
+        if (ytReady && ytPlayer) ytPlayer.loadVideoById(track.id);
+        else pendingVideoId = track.id;
+        isPlaying = true;
+      }
+
+      updatePlayIcons();
+      renderQueue();
+      highlightActiveTrack();
+    }
+
+    function togglePlayPause() {
+      if (!currentTrack) {
+        if (likedTracks.length) playList(likedTracks, 0);
+        return;
+      }
+      if (!ytReady || !ytPlayer) {
+        if (!hasValidOrigin) window.open(`https://music.youtube.com/watch?v=${currentTrack.id}`, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const state = ytPlayer.getPlayerState();
+      if (state === YT.PlayerState.PLAYING) ytPlayer.pauseVideo();
+      else ytPlayer.playVideo();
+    }
+
+    function playNext(manual = true) {
+      if (!queue.length) return;
+      if (repeatMode === 'one' && !manual && currentTrack) {
+        loadTrack(currentTrack);
+        return;
+      }
+      if (isShuffle && queue.length > 1) {
+        let idx = queueIndex;
+        while (idx === queueIndex) idx = Math.floor(Math.random() * queue.length);
+        queueIndex = idx;
+        loadTrack(queue[queueIndex]);
+        return;
+      }
+      if (queueIndex < queue.length - 1) {
+        queueIndex++;
+        loadTrack(queue[queueIndex]);
+      } else if (repeatMode === 'all') {
+        queueIndex = 0;
+        loadTrack(queue[queueIndex]);
+      } else {
+        isPlaying = false;
+        updatePlayIcons();
+      }
+    }
+
+    function playPrev() {
+      if (!queue.length) return;
+      if (ytReady && ytPlayer && (ytPlayer.getCurrentTime() || 0) > 4) {
+        ytPlayer.seekTo(0, true);
+        return;
+      }
+      if (queueIndex > 0) {
+        queueIndex--;
+        loadTrack(queue[queueIndex]);
+      } else if (repeatMode === 'all') {
+        queueIndex = queue.length - 1;
+        loadTrack(queue[queueIndex]);
+      }
+    }
+
+    function updatePlayIcons() {
+      $('playIcon').classList.toggle('hidden', isPlaying);
+      $('pauseIcon').classList.toggle('hidden', !isPlaying);
+      $('stageArt').classList.toggle('scale-105', isPlaying);
+      for (const eq of document.querySelectorAll('.eq-wrap')) {
+        eq.classList.toggle('eq-paused', !isPlaying);
+      }
+    }
+
+    function updatePlayerModeUI() {
+      const isVideo = playerMode === 'video';
+      $('songArtOverlay').classList.toggle('opacity-0', isVideo && hasValidOrigin);
+      $('songArtOverlay').classList.toggle('pointer-events-none', isVideo && hasValidOrigin);
+      $('modeSongBtn').className = `px-3.5 py-1 rounded-full text-xs font-bold transition ${!isVideo ? 'bg-surface-elevated text-rose-400 shadow' : 'text-slate-400'}`;
+      $('modeVideoBtn').className = `px-3.5 py-1 rounded-full text-xs font-bold transition ${isVideo ? 'bg-surface-elevated text-rose-400 shadow' : 'text-slate-400'}`;
+    }
+
+    function updateTransportUI() {
+      $('shuffleBtn').classList.toggle('text-rose-500', isShuffle);
+      $('shuffleBtn').classList.toggle('text-slate-400', !isShuffle);
+      $('repeatBtn').textContent = repeatMode === 'one' ? '🔂' : '🔁';
+      $('repeatBtn').classList.toggle('text-rose-500', repeatMode !== 'off');
+      $('repeatBtn').classList.toggle('text-slate-400', repeatMode === 'off');
+      $('muteBtn').textContent = isMuted || volume === 0 ? '🔇' : (volume < 50 ? '🔉' : '🔊');
+      $('volumeSlider').value = String(isMuted ? 0 : volume);
+    }
+
+    // =========================================================================
+    // Rendering
+    // =========================================================================
+    function updateNavUI() {
+      for (const btn of document.querySelectorAll('.nav-btn')) {
+        const active = btn.dataset.nav === activeNav;
+        btn.className = `nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${
+          active ? 'bg-rose-500/15 text-rose-400' : 'text-slate-300 hover:bg-white/5'
+        }`;
+      }
+      for (const btn of document.querySelectorAll('.nav-btn-mobile')) {
+        const active = btn.dataset.nav === activeNav;
+        btn.className = `nav-btn-mobile px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+          active ? 'bg-rose-600 text-white' : 'bg-white/10 text-slate-300'
+        }`;
+      }
+    }
+
+    function renderPlaylistSidebar() {
+      const el = $('playlistSidebar');
+      if (!userPlaylists.length) {
+        el.innerHTML = `<p class="text-xs text-slate-500 px-2">${authMode === 'demo' ? 'Sign in with Google to see your YouTube Music playlists.' : 'No playlists found.'}</p>`;
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      for (const pl of userPlaylists) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.nav = `playlist:${pl.id}`;
+        btn.className = 'nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition';
+        btn.innerHTML = `<span class="opacity-70">🎶</span><span class="truncate flex-1"></span><span class="opacity-50">${pl.count}</span>`;
+        btn.children[1].textContent = pl.title;
+        btn.onclick = () => {
+          activeNav = `playlist:${pl.id}`;
+          updateNavUI();
+          renderActiveView();
+        };
+        frag.appendChild(btn);
+      }
+      el.replaceChildren(frag);
+      updateNavUI();
+    }
+
+    function createTrackRow(track, idx, sourceList) {
+      const isActive = currentTrack && currentTrack.id === track.id;
+      const row = document.createElement('div');
+      row.dataset.trackId = track.id;
+      row.className = `track-row group flex items-center gap-3 p-2.5 rounded-2xl cursor-pointer transition ${
+        isActive ? 'bg-rose-500/15 ring-1 ring-rose-500/30' : 'hover:bg-white/5'
+      }`;
+      row.onclick = () => playList(sourceList, idx);
+
+      const thumbBox = document.createElement('div');
+      thumbBox.className = 'relative w-12 h-12 rounded-xl overflow-hidden bg-surface-elevated shrink-0';
+      const img = new Image();
+      img.src = track.thumb;
+      img.loading = 'lazy';
+      img.alt = '';
+      img.className = 'w-full h-full object-cover';
+      thumbBox.appendChild(img);
+
+      const eq = document.createElement('div');
+      eq.className = `eq-wrap absolute inset-0 bg-black/55 items-center justify-center gap-0.5 ${isActive ? 'flex' : 'hidden'} ${!isPlaying ? 'eq-paused' : ''}`;
+      eq.innerHTML = '<span class="eq-bar w-1 bg-rose-500 rounded-full"></span><span class="eq-bar w-1 bg-rose-500 rounded-full"></span><span class="eq-bar w-1 bg-rose-500 rounded-full"></span>';
+      thumbBox.appendChild(eq);
+
+      const meta = document.createElement('div');
+      meta.className = 'min-w-0 flex-1';
+      const t = document.createElement('div');
+      t.className = `text-sm font-semibold truncate ${isActive ? 'text-rose-400' : ''}`;
+      t.textContent = track.title;
+      const c = document.createElement('div');
+      c.className = 'text-xs text-slate-400 truncate mt-0.5';
+      c.textContent = track.channel;
+      meta.append(t, c);
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.title = 'Add to Up Next';
+      addBtn.textContent = '＋';
+      addBtn.className = 'w-8 h-8 rounded-full hover:bg-white/10 text-xs font-bold opacity-70 group-hover:opacity-100 shrink-0';
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        queue.push(track);
+        if (queueIndex === -1) { queueIndex = 0; loadTrack(track); }
+        else renderQueue();
+        showToast('Added to Up Next');
+      };
+
+      row.append(thumbBox, meta, addBtn);
+      return row;
+    }
+
+    function highlightActiveTrack() {
+      for (const row of document.querySelectorAll('.track-row')) {
+        const active = currentTrack && row.dataset.trackId === currentTrack.id;
+        row.classList.toggle('bg-rose-500/15', Boolean(active));
+        row.classList.toggle('ring-1', Boolean(active));
+        row.classList.toggle('ring-rose-500/30', Boolean(active));
+        const eq = row.querySelector('.eq-wrap');
+        if (eq) {
+          eq.classList.toggle('flex', Boolean(active));
+          eq.classList.toggle('hidden', !active);
+          eq.classList.toggle('eq-paused', !isPlaying);
+        }
+      }
+    }
+
+    function renderQueue() {
+      const el = $('queueList');
+      if (!queue.length) {
+        el.innerHTML = '<p class="text-xs text-slate-500 text-center p-6">Click any song to start listening.</p>';
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      queue.forEach((track, idx) => {
+        const active = idx === queueIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `w-full flex items-center gap-2.5 p-2 rounded-xl text-left transition ${
+          active ? 'bg-rose-500/15 ring-1 ring-rose-500/30' : 'hover:bg-white/5'
+        }`;
+        const img = new Image();
+        img.src = track.thumb;
+        img.className = 'w-10 h-10 rounded-lg object-cover bg-surface-elevated shrink-0';
+        img.alt = '';
+        const meta = document.createElement('div');
+        meta.className = 'min-w-0 flex-1';
+        const t = document.createElement('div');
+        t.className = `text-xs font-semibold truncate ${active ? 'text-rose-400' : ''}`;
+        t.textContent = track.title;
+        const c = document.createElement('div');
+        c.className = 'text-[11px] text-slate-400 truncate';
+        c.textContent = track.channel;
+        meta.append(t, c);
+        btn.append(img, meta);
+        btn.onclick = () => { queueIndex = idx; loadTrack(queue[idx]); };
+        frag.appendChild(btn);
+      });
+      el.replaceChildren(frag);
+    }
+
+    async function renderActiveView() {
+      const root = $('viewRoot');
+      const filterText = $('searchInput').value.trim().toLowerCase();
+
+      if (activeNav === 'artists') {
+        const map = new Map();
+        for (const t of likedTracks) {
+          if (!map.has(t.channel)) map.set(t.channel, []);
+          map.get(t.channel).push(t);
+        }
+        const artists = [...map.entries()].sort((a, b) => b[1].length - a[1].length);
+        const sec = document.createElement('section');
+        sec.className = 'space-y-4';
+        sec.innerHTML = `<h1 class="text-2xl font-extrabold tracking-tight">Artists <span class="text-base font-medium text-slate-400">(${artists.length})</span></h1>`;
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3';
+        for (const [name, list] of artists) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'p-3 rounded-2xl bg-surface-card border border-white/5 hover:border-rose-500/40 text-left transition';
+          const img = new Image();
+          img.src = list[0].thumb;
+          img.className = 'w-full aspect-square rounded-xl object-cover bg-surface-elevated mb-2';
+          img.alt = '';
+          const title = document.createElement('div');
+          title.className = 'text-sm font-bold truncate';
+          title.textContent = name;
+          const sub = document.createElement('div');
+          sub.className = 'text-xs text-slate-400';
+          sub.textContent = `${list.length} tracks`;
+          card.append(img, title, sub);
+          card.onclick = () => { activeNav = `artist:${name}`; updateNavUI(); renderActiveView(); };
+          grid.appendChild(card);
+        }
+        sec.appendChild(grid);
+        root.replaceChildren(sec);
+        return;
+      }
+
+      let heading = 'Liked Music';
+      let tracks = likedTracks;
+
+      if (activeNav === 'search') {
+        heading = `YouTube Music Search: "${$('searchInput').value.trim()}"`;
+        tracks = searchResults;
+      } else if (activeNav.startsWith('artist:')) {
+        const artist = activeNav.slice(7);
+        heading = artist;
+        tracks = likedTracks.filter(t => t.channel === artist);
+      } else if (activeNav.startsWith('playlist:')) {
+        const pid = activeNav.slice(9);
+        const pl = userPlaylists.find(p => p.id === pid);
+        heading = pl ? pl.title : 'Playlist';
+        root.innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">Loading playlist tracks…</p>';
+        try {
+          tracks = await loadPlaylistTracks(pid);
+        } catch (err) {
+          showApiBanner(`Could not load playlist: ${err.message}`);
+          tracks = [];
+        }
+      } else if (filterText) {
+        tracks = likedTracks.filter(t => t.search.includes(filterText));
+      }
+
+      const sec = document.createElement('section');
+      sec.className = 'space-y-4';
+      const head = document.createElement('div');
+      head.className = 'flex flex-wrap items-center justify-between gap-3';
+      head.innerHTML = `
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight"></h1>
+          <p class="text-xs text-slate-400 mt-0.5">${tracks.length} tracks</p>
+        </div>
+        ${tracks.length ? '<button id="playAllViewBtn" type="button" class="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">▶ Play All</button>' : ''}`;
+      head.querySelector('h1').textContent = heading;
+      sec.appendChild(head);
+
+      const listEl = document.createElement('div');
+      listEl.className = 'space-y-1';
+      if (!tracks.length) {
+        listEl.innerHTML = '<p class="text-sm text-slate-400 py-10 text-center">No tracks found.</p>';
+      } else {
+        tracks.forEach((t, i) => listEl.appendChild(createTrackRow(t, i, tracks)));
+      }
+      sec.appendChild(listEl);
+      root.replaceChildren(sec);
+
+      const playAll = $('playAllViewBtn');
+      if (playAll) playAll.onclick = () => playList(tracks, 0);
+    }
+
+    // =========================================================================
+    // Event Listeners & Boot
+    // =========================================================================
+    $('originDisplay').textContent = hasValidOrigin ? location.origin : 'https://your-username.github.io';
+    $('copyOriginBtn').onclick = () => {
+      if (copyText($('originDisplay').textContent)) showToast('Origin copied!');
+    };
+
+    // Restore saved or default Client ID
+    try {
+      const savedId = localStorage.getItem(CLIENT_ID_STORAGE_KEY) || DEFAULT_CLIENT_ID;
+      if (savedId) $('clientIdInput').value = savedId;
+    } catch {}
+
+    $('googleSignInBtn').onclick = startGoogleSignIn;
+    $('demoModeBtn').onclick = startDemoMode;
+    $('signOutBtn').onclick = signOut;
+    $('mobileSignOutBtn').onclick = signOut;
+    $('apiBannerDismiss').onclick = () => $('apiBanner').classList.add('hidden');
+
+    document.querySelectorAll('[data-nav]').forEach(btn => {
+      btn.onclick = () => {
+        activeNav = btn.dataset.nav;
+        updateNavUI();
+        renderActiveView();
+      };
+    });
+
+    $('searchInput').oninput = () => {
+      if (activeNav === 'search') activeNav = 'likes';
+      renderActiveView();
+    };
+    $('searchInput').onkeydown = (e) => {
+      if (e.key === 'Enter' && $('searchInput').value.trim()) {
+        searchYouTubeLive($('searchInput').value.trim());
+      }
+    };
+
+    $('syncBtn').onclick = () => {
+      if (authMode === 'google') loadGoogleYouTubeData();
+      else if (authMode === 'demo') startDemoMode();
+    };
+
+    $('shufflePlayBtn').onclick = () => {
+      if (!likedTracks.length) return;
+      isShuffle = true;
+      updateTransportUI();
+      playList(likedTracks, Math.floor(Math.random() * likedTracks.length));
+    };
+
+    $('mobileQueueBtn').onclick = () => $('rightPanel').classList.toggle('hidden');
+    $('barThumb').onclick = () => { if (window.innerWidth < 1024) $('rightPanel').classList.toggle('hidden'); };
+    $('closeRightBtn').onclick = () => $('rightPanel').classList.add('hidden');
+
+    $('modeSongBtn').onclick = () => { playerMode = 'song'; updatePlayerModeUI(); };
+    $('modeVideoBtn').onclick = () => { playerMode = 'video'; updatePlayerModeUI(); };
+
+    $('playPauseBtn').onclick = togglePlayPause;
+    $('nextBtn').onclick = () => playNext(true);
+    $('prevBtn').onclick = playPrev;
+
+    $('shuffleBtn').onclick = () => {
+      isShuffle = !isShuffle;
+      updateTransportUI();
+      showToast(isShuffle ? 'Shuffle on' : 'Shuffle off');
+    };
+    $('repeatBtn').onclick = () => {
+      repeatMode = repeatMode === 'off' ? 'all' : (repeatMode === 'all' ? 'one' : 'off');
+      updateTransportUI();
+      showToast(`Repeat: ${repeatMode}`);
+    };
+
+    $('seekSlider').oninput = () => { isSeeking = true; };
+    $('seekSlider').onchange = (e) => {
+      isSeeking = false;
+      if (!ytReady || !ytPlayer) return;
+      const dur = ytPlayer.getDuration() || 0;
+      if (dur > 0) ytPlayer.seekTo((Number(e.target.value) / 100) * dur, true);
+    };
+
+    $('volumeSlider').oninput = (e) => {
+      volume = Number(e.target.value);
+      isMuted = volume === 0;
+      if (ytReady && ytPlayer) {
+        if (isMuted) ytPlayer.mute();
+        else { ytPlayer.unMute(); ytPlayer.setVolume(volume); }
+      }
+      updateTransportUI();
+    };
+
+    $('muteBtn').onclick = () => {
+      isMuted = !isMuted;
+      if (ytReady && ytPlayer) {
+        if (isMuted) ytPlayer.mute();
+        else { ytPlayer.unMute(); ytPlayer.setVolume(volume || 50); }
+      }
+      updateTransportUI();
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if ($('appWorkspace').classList.contains('hidden')) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (e.code === 'Space') { e.preventDefault(); togglePlayPause(); }
+    });
+  </script>
+</body>
+</html>
