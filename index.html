@@ -13,9 +13,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <title>Replay Music · Sign in with Google</title>
 
-  <!-- Official Google Identity Services (OAuth 2.0) -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -89,24 +86,13 @@
           <svg class="w-7 h-7 fill-white ml-0.5" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         </div>
         <h1 class="text-2xl font-extrabold tracking-tight">Replay Music</h1>
-        <p class="text-sm text-slate-400">Browse your liked YouTube videos and playlists, search YouTube and build a playback queue. Sign in for read-only access to your library or explore the public feed below.</p>
-        <a href="https://mathi161.github.io/replay-music/privacy.html" style="display:inline-block;color:#ffa4b6;text-decoration:underline;text-underline-offset:4px;font-size:15px">Privacy Policy</a>
+        <p class="text-sm text-slate-400">Sign in with your Google account to access your YouTube Music library, liked songs, and playlists.</p>
       </div>
 
       <!-- Inline Auth Error / Info Box -->
       <div id="authNotice" class="hidden rounded-2xl px-4 py-3 text-xs leading-relaxed bg-rose-500/15 border border-rose-500/30 text-rose-200"></div>
 
-      <!-- OAuth Client ID Input (Saved in localStorage) -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <label for="clientIdInput" class="text-xs font-semibold text-slate-300">Google OAuth 2.0 Client ID</label>
-          <span class="text-[11px] text-slate-500">Saved locally</span>
-        </div>
-        <input id="clientIdInput" type="text" placeholder="1234567890-abc...apps.googleusercontent.com"
-          class="w-full h-11 px-4 rounded-xl bg-surface-elevated border border-white/10 focus:border-rose-500 outline-none text-xs font-mono text-slate-100 placeholder:text-slate-500 transition">
-      </div>
-
-      <!-- Official Google OAuth 2.0 Sign-In Button -->
+      <!-- Official Google OAuth 2.0 Redirect Sign-In Button -->
       <div class="space-y-3">
         <button id="googleSignInBtn" type="button"
           class="w-full h-12 rounded-full bg-white hover:bg-slate-100 active:scale-[0.99] text-slate-900 font-bold text-sm flex items-center justify-center gap-3 shadow-lg transition">
@@ -134,18 +120,16 @@
 
       <!-- Collapsible 3-Step Google Cloud Setup Guide -->
       <details class="rounded-2xl bg-white/[0.03] border border-white/10 p-3.5 text-xs text-slate-400">
-        <summary class="cursor-pointer font-semibold text-slate-200 select-none">How to connect your Google account (2-min setup)</summary>
+        <summary class="cursor-pointer font-semibold text-slate-200 select-none">Setup note for site owner (Redirect URI)</summary>
         <ol class="list-decimal list-inside space-y-2 mt-3 leading-relaxed">
           <li>Open <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noreferrer" class="text-rose-400 underline">Google Cloud Console</a> and enable <strong>YouTube Data API v3</strong>.</li>
-          <li>Go to <strong>Credentials → Create Credentials → OAuth client ID → Web application</strong>.</li>
-          <li>
-            Add your site origin under <strong>Authorized JavaScript origins</strong>:
+          <li>In <strong>Credentials → OAuth 2.0 Client ID (Web application)</strong>, add this exact URL under <strong>Authorized redirect URIs</strong>:
             <div class="mt-1.5 flex items-center gap-2">
-              <code id="originDisplay" class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 text-slate-200 font-mono text-[11px] truncate"></code>
-              <button id="copyOriginBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]">Copy</button>
+              <code id="redirectUriDisplay" class="flex-1 px-2.5 py-1.5 rounded-lg bg-black/40 text-slate-200 font-mono text-[11px] truncate"></code>
+              <button id="copyRedirectBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]">Copy</button>
             </div>
           </li>
-          <li>Paste the generated <strong>Client ID</strong> above and click <strong>Sign in with Google</strong>.</li>
+          <li>Paste your Client ID into <code class="text-slate-200">GOOGLE_CLIENT_ID</code> inside this HTML file.</li>
         </ol>
       </details>
 
@@ -332,23 +316,23 @@
 
   <script>
     // =========================================================================
-    // Configuration
+    // Configuration (Replace GOOGLE_CLIENT_ID with your OAuth 2.0 Web Client ID)
     // =========================================================================
-    // Optional: Paste your Google OAuth 2.0 Web Client ID here to pre-fill for all visitors
-    const DEFAULT_CLIENT_ID = '';
+    const GOOGLE_CLIENT_ID = '481257574037-6be27d9sqeju6s46n7a6gr037ahrpgiv.apps.googleusercontent.com';
     const FALLBACK_PUBLIC_FEED = 'https://script.google.com/macros/s/AKfycbwA6Bg-LTOuQpCDZt2sOmr5z5hO8JyEooruHMlzL3lJwytaD2iChDdkv62bj311VaZ9wA/exec?format=json';
-    const CLIENT_ID_STORAGE_KEY = 'replayMusic:oauthClientId';
     const YT_SCOPE = 'https://www.googleapis.com/auth/youtube.readonly';
+    const OAUTH_STATE_KEY = 'replayMusic:oauthState';
+    const OAUTH_TOKEN_KEY = 'replayMusic:oauthToken';
 
     const $ = id => document.getElementById(id);
     const hasValidOrigin = /^https?:$/.test(location.protocol) && location.origin && location.origin !== 'null';
+    const REDIRECT_URI = hasValidOrigin ? `${location.origin}${location.pathname}` : '';
 
     // =========================================================================
     // State
     // =========================================================================
     let authMode = null;          // 'google' | 'demo'
     let accessToken = null;
-    let tokenClient = null;
     let likedTracks = [];         // [{ id, title, channel, thumb, search }]
     let userPlaylists = [];       // [{ id, title, count, thumb }]
     let playlistTracksCache = new Map();
@@ -373,103 +357,119 @@
     let toastTimer = null;
 
     // =========================================================================
-    // Helpers
+    // Google OAuth 2.0 Redirect Sign-In Flow
     // =========================================================================
-    function showToast(msg) {
-      const el = $('toast');
-      el.textContent = msg;
-      el.classList.remove('opacity-0');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2400);
+    function generateStateToken() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    function showAuthNotice(msg) {
-      const el = $('authNotice');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-    }
-
-    function showApiBanner(msg) {
-      $('apiBannerText').textContent = msg;
-      $('apiBanner').classList.remove('hidden');
-    }
-
-    function formatTime(sec) {
-      if (!Number.isFinite(sec) || sec < 0) return '0:00';
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? '0' : ''}${s}`;
-    }
-
-    function fallbackThumb(id) {
-      return `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-    }
-
-    function copyText(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.cssText = 'position:fixed;left:-9999px;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    }
-
-    // =========================================================================
-    // Google OAuth 2.0 Sign-In Flow (Google Identity Services)
-    // =========================================================================
     function startGoogleSignIn() {
       $('authNotice').classList.add('hidden');
-      const clientId = $('clientIdInput').value.trim();
 
-      if (!clientId) {
-        showAuthNotice('Please enter your Google OAuth 2.0 Client ID first (see the 2-minute setup guide below), or try Demo Mode.');
-        $('clientIdInput').focus();
+      if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.startsWith('YOUR_GOOGLE_OAUTH_CLIENT_ID')) {
+        showAuthNotice('Set your real Client ID in GOOGLE_CLIENT_ID inside this HTML file before signing in, or try Demo Mode.');
         return;
       }
 
       if (!hasValidOrigin) {
-        showAuthNotice('Google OAuth requires running on an HTTP/HTTPS origin (like https://mathi161.github.io or http://localhost). Deploy to GitHub Pages or use Demo Mode here.');
+        showAuthNotice('Google OAuth redirects require an HTTP/HTTPS URL (like https://mathi161.github.io). Deploy to GitHub Pages or use Demo Mode here.');
         return;
       }
 
-      if (!window.google?.accounts?.oauth2) {
-        showAuthNotice('Google Identity Services script is still loading or blocked. Please wait a second and try again.');
-        return;
-      }
+      // Generate CSRF protection state and store it before redirecting to Google
+      const state = generateStateToken();
+      try { sessionStorage.setItem(OAUTH_STATE_KEY, state); } catch {}
 
+      const authParams = new URLSearchParams({
+        client_id: GOOGLE_CLIENT_ID,
+        redirect_uri: REDIRECT_URI,
+        response_type: 'token',
+        scope: YT_SCOPE,
+        include_granted_scopes: 'true',
+        state,
+        prompt: 'select_account'
+      });
+
+      // Redirect browser to Google's official OAuth 2.0 consent page
+      window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${authParams.toString()}`);
+    }
+
+    // Parse OAuth 2.0 token or error returned by Google in the URL hash
+    async function handleOAuthRedirect() {
+      const hash = window.location.hash.replace(/^#/, '');
+      if (!hash) return false;
+
+      const params = new URLSearchParams(hash);
+      const token = params.get('access_token');
+      const error = params.get('error');
+      const returnedState = params.get('state');
+      const expiresIn = Number(params.get('expires_in')) || 3600;
+
+      if (!token && !error) return false;
+
+      // Clean sensitive OAuth parameters from the address bar immediately
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+
+      let expectedState = null;
       try {
-        localStorage.setItem(CLIENT_ID_STORAGE_KEY, clientId);
+        expectedState = sessionStorage.getItem(OAUTH_STATE_KEY);
+        sessionStorage.removeItem(OAUTH_STATE_KEY);
       } catch {}
 
+      if (error) {
+        showAuthNotice(`Google sign-in was cancelled or failed: ${params.get('error_description') || error}`);
+        return true;
+      }
+
+      if (expectedState && returnedState !== expectedState) {
+        showAuthNotice('Security check failed (OAuth state mismatch). Please try signing in again.');
+        return true;
+      }
+
+      accessToken = token;
+      authMode = 'google';
+      const expiresAt = Date.now() + Math.max(60, expiresIn - 60) * 1000;
       try {
-        tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: YT_SCOPE,
-          callback: async (tokenResponse) => {
-            if (tokenResponse.error) {
-              showAuthNotice(`Google sign-in failed: ${tokenResponse.error_description || tokenResponse.error}`);
-              return;
-            }
-            accessToken = tokenResponse.access_token;
-            authMode = 'google';
-            enterWorkspace();
-            await loadGoogleYouTubeData();
-          }
-        });
-        // Opens Google's official OAuth consent popup
-        tokenClient.requestAccessToken({ prompt: 'consent' });
-      } catch (err) {
-        showAuthNotice(`Could not start Google Sign-In: ${err.message || err}`);
+        sessionStorage.setItem(OAUTH_TOKEN_KEY, JSON.stringify({ token, expiresAt }));
+      } catch {}
+
+      enterWorkspace();
+      await loadGoogleYouTubeData();
+      return true;
+    }
+
+    // Restore active OAuth session on page reload if token has not expired
+    async function restoreOAuthSession() {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(OAUTH_TOKEN_KEY) || 'null');
+        if (!saved || !saved.token || Date.now() >= saved.expiresAt) {
+          sessionStorage.removeItem(OAUTH_TOKEN_KEY);
+          return false;
+        }
+        accessToken = saved.token;
+        authMode = 'google';
+        enterWorkspace();
+        await loadGoogleYouTubeData();
+        return true;
+      } catch {
+        return false;
       }
     }
 
     function signOut() {
-      if (accessToken && window.google?.accounts?.oauth2) {
-        try { google.accounts.oauth2.revoke(accessToken, () => {}); } catch {}
+      if (accessToken) {
+        // Best-effort token revocation on Google's OAuth endpoint
+        fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(accessToken)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        }).catch(() => {});
       }
+      try {
+        sessionStorage.removeItem(OAUTH_TOKEN_KEY);
+        sessionStorage.removeItem(OAUTH_STATE_KEY);
+      } catch {}
       accessToken = null;
       authMode = null;
       likedTracks = [];
@@ -1080,16 +1080,10 @@
     // =========================================================================
     // Event Listeners & Boot
     // =========================================================================
-    $('originDisplay').textContent = hasValidOrigin ? location.origin : 'https://your-username.github.io';
-    $('copyOriginBtn').onclick = () => {
-      if (copyText($('originDisplay').textContent)) showToast('Origin copied!');
+    $('redirectUriDisplay').textContent = REDIRECT_URI || 'https://mathi161.github.io/my-liked-videos/youtube_music_oauth.html';
+    $('copyRedirectBtn').onclick = () => {
+      if (copyText($('redirectUriDisplay').textContent)) showToast('Redirect URI copied!');
     };
-
-    // Restore saved or default Client ID
-    try {
-      const savedId = localStorage.getItem(CLIENT_ID_STORAGE_KEY) || DEFAULT_CLIENT_ID;
-      if (savedId) $('clientIdInput').value = savedId;
-    } catch {}
 
     $('googleSignInBtn').onclick = startGoogleSignIn;
     $('demoModeBtn').onclick = startDemoMode;
@@ -1182,6 +1176,14 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (e.code === 'Space') { e.preventDefault(); togglePlayPause(); }
     });
+
+    // Boot: check for Google OAuth redirect callback first, then existing session
+    (async function boot() {
+      const handledCallback = await handleOAuthRedirect();
+      if (!handledCallback) {
+        await restoreOAuthSession();
+      }
+    })();
   </script>
 </body>
 </html>
